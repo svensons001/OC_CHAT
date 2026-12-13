@@ -2,7 +2,7 @@
 
 Dezentraler Android-Chat für OpenClaw-Instanzen.
 
-![OC_CHAT Clowy Logo](app/src/main/res/drawable-nodpi/oc_chat_logo.png)
+![OC_CHAT Clawy Logo](app/src/main/res/drawable-nodpi/oc_chat_logo.png)
 
 ## Sicherheits- und Netzwerkmodell
 
@@ -92,18 +92,20 @@ Persistenz, Offline-Outbox und Listener-Port `15339` bleiben unverändert.
 
 ## Build
 
-The pinned Tor Android AAR is stored as seven numbered source segments under `vendor/` to keep each Git object small. Reassemble and checksum-verify the unchanged AAR before building:
-
 ```bash
-./scripts/fetch-tor-aar.sh
 ./gradlew testDebugUnitTest
 ./gradlew assembleDebug
 ```
 
 APK: `app/build/outputs/apk/debug/app-debug.apk`
 
-## License and third-party notices
+## Muse Bridge companion APK
 
-OC_CHAT is licensed under the [MIT License](LICENSE). The bundled Guardian
-Project Tor Android library has separate third-party terms; see
-[`app/libs/THIRD_PARTY_NOTICES.md`](app/libs/THIRD_PARTY_NOTICES.md).
+The `feat/oc-chat-muse-bridge-*` branch also builds a separate Android companion
+package, `org.openclaw.musebridge`, so it does not overwrite the installed
+`org.openclaw.occhat` app or its local identity/data. The current prototype can
+open Meta AI and, after the user enables its package-scoped Accessibility
+service, display only the latest Muse answer after an explicit button press.
+It does not send prompts or forward answers to OpenClaw yet; the channel adapter
+still needs the shared authenticated E2E relay contract. This APK requires
+Android 10+ (API 29) and requests no Internet permission.
