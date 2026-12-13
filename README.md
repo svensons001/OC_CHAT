@@ -104,7 +104,6 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`
 
 ## License and third-party notices
 
-OC_CHAT is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE).
-Commercial use requires separate permission from the copyright holder. The
-bundled Guardian Project Tor Android library has separate third-party terms;
-see [`app/libs/THIRD_PARTY_NOTICES.md`](app/libs/THIRD_PARTY_NOTICES.md).
+OC_CHAT is licensed under the [MIT License](LICENSE). The bundled Guardian
+Project Tor Android library has separate third-party terms; see
+[`app/libs/THIRD_PARTY_NOTICES.md`](app/libs/THIRD_PARTY_NOTICES.md).
