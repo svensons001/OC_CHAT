@@ -92,7 +92,7 @@ Persistenz, Offline-Outbox und Listener-Port `15339` bleiben unverändert.
 
 ## Build
 
-The pinned Tor Android AAR is distributed as a dependency asset (not as an OC_CHAT app release). Fetch and checksum-verify it before building:
+The pinned Tor Android AAR is stored as seven numbered source segments under `vendor/` to keep each Git object small. Reassemble and checksum-verify the unchanged AAR before building:
 
 ```bash
 ./scripts/fetch-tor-aar.sh
