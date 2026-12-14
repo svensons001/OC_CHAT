@@ -34,6 +34,14 @@ Turn the existing Android OC_CHAT client into a phone-side bridge between the Me
 - This branch retargets the existing `app` module to the Muse Bridge prototype (`org.openclaw.occhat.musebridge`); it does not build the OC_CHAT chat client. Its ID is distinct from both OC_CHAT and the separate `org.openclaw.musebridge` app. Accessibility enablement remains a deliberate system-settings action. The APK requests no Internet permission and does not start the P2P/Tor services.
 - Not yet a two-way bridge: Android OC_CHAT P2P messages and the OpenClaw opaque-relay envelope are different protocols. The OpenClaw channel adapter currently deliberately fails outbound with `E2E crypto provider is not configured`; no authenticated request can currently trigger the Muse read/action and return to the correct agent session.
 
+## Conversation binding limitation
+
+The recorded UIAutomator observation identifies input and latest-answer elements, not a conversation identifier. The current service sees package and window/content events, but a conversation can change within the same Muse window; events can be delayed or coalesced, and checking the screen before and after a read can miss a change and return. A confirmation of the visible screen cannot make the subsequent accessibility read atomic with that confirmation. Even displaying a candidate answer for confirmation would first consume it. No device traces or verified Muse interface in this repository establish a reliable binding.
+
+Automatic capture therefore remains disabled, including retries for a blank answer. Waiting for Muse is still bounded by the existing deadline. A safe automatic flow needs a verified mechanism that binds the user's selected conversation and the answer to the same request, including across navigation and loading; device tests must cover same-window conversation switches, rapid switch-and-return, delayed events, overlays, and streaming answers. Tests alone cannot prove that unobserved transitions never occur.
+
+A human must decide whether to authorize investigation of a cooperative conversation-scoped interface or controlled device observations, without installing an APK or changing permissions until separately approved. Alternatively, a separately designed manual copy/share flow could let the user select and confirm the exact text, but its conversation provenance would be a user assertion rather than an automatic guarantee.
+
 ## Security / exclusions
 
 - No Meta API key is used for the phone-app path.
