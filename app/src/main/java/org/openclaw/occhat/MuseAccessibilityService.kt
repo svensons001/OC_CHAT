@@ -33,17 +33,23 @@ class MuseAccessibilityService : AccessibilityService() {
     private val checkWindow = object : Runnable {
         override fun run() {
             val request = pending ?: return
-            if (request.transition(MuseReadRequest.MUSE_PACKAGE, packageName, SystemClock.elapsedRealtime()) == MuseReadRequest.Transition.TIMEOUT) {
+            if (request.observeWindow(null, packageName, null, SystemClock.elapsedRealtime()) == MuseReadRequest.Transition.TIMEOUT) {
                 finishRequest(error = "Zeitüberschreitung. Bitte erneut versuchen.")
                 return
             }
             val root = rootInActiveWindow
-            if (root == null || root.packageName?.toString() != MuseReadRequest.MUSE_PACKAGE) {
+            val activePackage = root?.packageName?.toString()
+            val text = try {
+                if (activePackage == MuseReadRequest.MUSE_PACKAGE) root?.let(::readLatestAnswer) else null
+            } finally {
                 root?.recycle()
-                handler.postDelayed(this, 200)
-                return
             }
-            readLatestAnswer(root)
+            when (request.observeWindow(activePackage, packageName, text, SystemClock.elapsedRealtime())) {
+                MuseReadRequest.Transition.WAIT -> handler.postDelayed(this, 200)
+                MuseReadRequest.Transition.READ -> finishRequest(text = text)
+                MuseReadRequest.Transition.CANCEL -> finishRequest(error = "Anfrage abgebrochen: Ein anderes Fenster wurde geöffnet.")
+                MuseReadRequest.Transition.TIMEOUT -> finishRequest(error = "Zeitüberschreitung. Bitte erneut versuchen.")
+            }
         }
     }
 
@@ -107,15 +113,12 @@ class MuseAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun readLatestAnswer(root: AccessibilityNodeInfo) {
+    private fun readLatestAnswer(root: AccessibilityNodeInfo): String? {
+        val answer = findLatestAnswer(root, 0) ?: return null
         try {
-            val answer = findLatestAnswer(root, 0)
-            val text = answer?.let(::visibleText)
-            answer?.recycle()
-            if (text.isNullOrBlank()) finishRequest(error = "Keine lesbare aktuelle Muse-Antwort gefunden.")
-            else finishRequest(text = text.take(MAX_ANSWER_CHARS))
+            return visibleText(answer).take(MAX_ANSWER_CHARS)
         } finally {
-            root.recycle()
+            answer.recycle()
         }
     }
 
