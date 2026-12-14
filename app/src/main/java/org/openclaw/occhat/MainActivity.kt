@@ -33,7 +33,9 @@ class MainActivity : AppCompatActivity() {
 
     private val museResults = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (requestId == null || intent?.getStringExtra(MuseAccessibilityService.EXTRA_REQUEST_ID) != requestId) return
+            val id = requestId ?: return
+            intent ?: return
+            if (intent.getStringExtra(MuseAccessibilityService.EXTRA_REQUEST_ID) != id) return
             if (intent.getBooleanExtra(MuseAccessibilityService.EXTRA_ARMED, false)) {
                 if (!awaitingAcknowledgement) return
                 awaitingAcknowledgement = false
@@ -51,8 +53,8 @@ class MainActivity : AppCompatActivity() {
                 }
                 return
             }
-            val answer = intent?.getStringExtra(MuseAccessibilityService.EXTRA_TEXT)
-            val error = intent?.getStringExtra(MuseAccessibilityService.EXTRA_ERROR)
+            val answer = intent.getStringExtra(MuseAccessibilityService.EXTRA_TEXT)
+            val error = intent.getStringExtra(MuseAccessibilityService.EXTRA_ERROR)
             clearRequest()
             showStatus(if (answer != null) "Muse-Antwort lokal gelesen." else error ?: "Muse-Ergebnis leer.")
             if (answer != null) findViewById<TextView>(R.id.museAnswer).text = answer
