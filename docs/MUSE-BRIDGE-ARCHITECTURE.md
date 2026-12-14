@@ -40,7 +40,9 @@ The recorded UIAutomator observation identifies input and latest-answer elements
 
 Automatic capture therefore remains disabled, including retries for a blank answer. Waiting for Muse is still bounded by the existing deadline. A safe automatic flow needs a verified mechanism that binds the user's selected conversation and the answer to the same request, including across navigation and loading; device tests must cover same-window conversation switches, rapid switch-and-return, delayed events, overlays, and streaming answers. Tests alone cannot prove that unobserved transitions never occur.
 
-A human must decide whether to authorize investigation of a cooperative conversation-scoped interface or controlled device observations, without installing an APK or changing permissions until separately approved. Alternatively, a separately designed manual copy/share flow could let the user select and confirm the exact text, but its conversation provenance would be a user assertion rather than an automatic guarantee.
+Public search results identify a separate Meta Model API for developer-owned requests and a consumer share-link feature, but did not establish an interface binding this app to the active consumer conversation and an exact answer. Direct access to the relevant official pages ([Responses API](https://dev.meta.ai/docs/protocols/responses), [consumer sharing help](https://www.meta.com/help/artificial-intelligence/1382777929673771/)) was unavailable during this investigation. This is not proof that no such interface exists.
+
+The prototype instead offers a manual paste field and explicit local confirmation. It does not poll the clipboard, verify the source or conversation, save the text, or send it to OpenClaw. Provenance is the user's assertion. No Accessibility service is needed for this manual flow. Automatic capture remains disabled; device investigation, installation and permission changes require separate authorization.
 
 ## Security / exclusions
 

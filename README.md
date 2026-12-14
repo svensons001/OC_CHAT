@@ -61,6 +61,8 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`
 
 The replacement build uses `org.openclaw.occhat.musebridge`, distinct from both the installed `org.openclaw.occhat` app and the standalone Muse Bridge package `org.openclaw.musebridge`. It does not overwrite their app data. Answer capture is currently disabled: Muse does not expose a verified conversation identity to this prototype, so a one-shot request fails closed rather than reading a potentially different conversation. Requests waiting for Muse remain bounded by a 15-second deadline; window or content changes can cancel them.
 
+For local use, the user may copy an answer in Muse, paste it into the manual field, and explicitly confirm it. The displayed text is user-provided; neither its source nor conversation is verified. This does not require the Accessibility service, poll the clipboard, or send the text anywhere. Text is not saved by this flow and is lost when the activity is recreated.
+
 It does not send prompts or forward answers to OpenClaw yet; the channel adapter still needs the shared authenticated E2E relay contract. This APK requires Android 10+ (API 29) and requests no Internet permission.
 
 ## License and Third-Party Notices

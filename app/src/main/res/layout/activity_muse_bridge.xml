@@ -83,5 +83,54 @@
             android:textColor="@color/oc_text"
             android:textIsSelectable="true"
             android:textSize="15sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="Manuelle Übernahme: Kopiere die gewünschte Antwort selbst in Muse und füge sie hier ein. Herkunft und Unterhaltung werden nicht automatisch überprüft. Es erfolgt keine Weiterleitung."
+            android:textColor="@color/oc_text"
+            android:textSize="15sp" />
+
+        <EditText
+            android:id="@+id/manualMuseAnswer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Antwort hier einfügen"
+            android:inputType="textMultiLine|textNoSuggestions"
+            android:gravity="top|start"
+            android:minLines="3"
+            android:importantForAutofill="no"
+            android:saveEnabled="false"
+            android:textColor="@color/oc_text"
+            android:textColorHint="@color/oc_text_muted" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/confirmManualAnswer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Manuellen Text lokal übernehmen"
+            android:textColor="@color/oc_text"
+            app:backgroundTint="@color/oc_red"
+            app:cornerRadius="14dp" />
+
+        <TextView
+            android:id="@+id/manualAnswerStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Noch kein manueller Text übernommen."
+            android:textColor="@color/oc_text_muted" />
+
+        <TextView
+            android:id="@+id/manualAnswerResult"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:padding="12dp"
+            android:background="@drawable/bg_chat_log"
+            android:saveEnabled="false"
+            android:textColor="@color/oc_text"
+            android:textIsSelectable="true"
+            android:textSize="15sp" />
     </LinearLayout>
 </ScrollView>

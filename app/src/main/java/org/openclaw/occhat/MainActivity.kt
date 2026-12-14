@@ -12,6 +12,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.view.View
 import android.view.accessibility.AccessibilityManager
+import android.widget.EditText
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -78,6 +79,18 @@ class MainActivity : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.openMuse).setOnClickListener {
             packageManager.getLaunchIntentForPackage(MuseReadRequest.MUSE_PACKAGE)?.let { startActivity(it) }
                 ?: findViewById<TextView>(R.id.museBridgeStatus).setText("Muse-App ist nicht installiert.")
+        }
+        findViewById<MaterialButton>(R.id.confirmManualAnswer).setOnClickListener {
+            val input = findViewById<EditText>(R.id.manualMuseAnswer)
+            val status = findViewById<TextView>(R.id.manualAnswerStatus)
+            val answer = ManualAnswer.confirm(input.text.toString())
+            if (answer == null) {
+                status.text = "Bitte zuerst einen Antworttext einfügen."
+            } else {
+                findViewById<TextView>(R.id.manualAnswerResult).text = answer
+                input.text.clear()
+                status.text = "Manuell übernommen; Herkunft und Unterhaltung sind nicht überprüft."
+            }
         }
         findViewById<MaterialButton>(R.id.readMuseAnswer).setOnClickListener {
             val accessibility = getSystemService(AccessibilityManager::class.java)
