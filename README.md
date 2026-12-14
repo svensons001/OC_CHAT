@@ -62,3 +62,7 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`
 The replacement build uses `org.openclaw.occhat.musebridge`, distinct from both the installed `org.openclaw.occhat` app and the standalone Muse Bridge package `org.openclaw.musebridge`. It does not overwrite their app data. After the user enables its Accessibility service, an explicit button press opens Meta AI and reads only its latest answer for local display. The service temporarily monitors window transitions while the one-shot request is pending, then returns to Muse-only events; it cancels on an unexpected transition or timeout.
 
 It does not send prompts or forward answers to OpenClaw yet; the channel adapter still needs the shared authenticated E2E relay contract. This APK requires Android 10+ (API 29) and requests no Internet permission.
+
+## License and Third-Party Notices
+
+OC_CHAT is licensed under the [MIT License](LICENSE). The bundled Guardian Project Tor Android library has separate third-party terms; see [`app/libs/THIRD_PARTY_NOTICES.md`](app/libs/THIRD_PARTY_NOTICES.md).
