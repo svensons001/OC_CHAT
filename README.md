@@ -92,6 +92,10 @@ Persistenz, Offline-Outbox und Listener-Port `15339` bleiben unverändert.
 
 ## Build
 
+On this branch, the existing `app` module builds the Muse Bridge prototype
+instead of the OC_CHAT chat client described above. It replaces the launcher
+and omits the chat and Tor services; this branch does not build an OC_CHAT APK.
+
 ```bash
 ./gradlew testDebugUnitTest
 ./gradlew assembleDebug
@@ -99,13 +103,15 @@ Persistenz, Offline-Outbox und Listener-Port `15339` bleiben unverändert.
 
 APK: `app/build/outputs/apk/debug/app-debug.apk`
 
-## Muse Bridge companion APK
+## Muse Bridge prototype
 
-The `feat/oc-chat-muse-bridge-*` branch also builds a separate Android companion
-package, `org.openclaw.musebridge`, so it does not overwrite the installed
-`org.openclaw.occhat` app or its local identity/data. The current prototype can
-open Meta AI and, after the user enables its package-scoped Accessibility
-service, display only the latest Muse answer after an explicit button press.
+The replacement build uses `org.openclaw.occhat.musebridge`, distinct from both
+the installed `org.openclaw.occhat` app and the standalone Muse Bridge package
+`org.openclaw.musebridge`. It does not overwrite their app data. After the user
+enables its Accessibility service, an explicit button press opens Meta AI and
+reads only its latest answer for local display. The service temporarily monitors
+window transitions while the one-shot request is pending, then returns to Muse-only
+events; it cancels on an unexpected transition or timeout.
 It does not send prompts or forward answers to OpenClaw yet; the channel adapter
 still needs the shared authenticated E2E relay contract. This APK requires
 Android 10+ (API 29) and requests no Internet permission.

@@ -7,10 +7,10 @@ plugins {
 
 android {
     namespace = "org.openclaw.occhat"
-    sourceSets.getByName("main").java.exclude("**/ChatService.kt", "**/TorManager.kt", "**/TorSocket.kt")
+    sourceSets.getByName("main").java.exclude("**/ChatService.kt", "**/PeerReachability.kt", "**/TorManager.kt", "**/TorSocket.kt")
     compileSdk = 35
     defaultConfig {
-        applicationId = "org.openclaw.musebridge"
+        applicationId = "org.openclaw.occhat.musebridge"
         minSdk = 29
         targetSdk = 35
         versionCode = 1

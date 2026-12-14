@@ -29,10 +29,9 @@ Turn the existing Android OC_CHAT client into a phone-side bridge between the Me
 
 ## Current MVP implementation (2026-12-13)
 
-- Added `MuseAccessibilityService`, registered with the system Accessibility settings and scoped in its service metadata to `com.facebook.aura` only.
-- The service ignores incoming event text. It reads only `hatch-message-assistant-latest`, and only after the user taps **Neueste Muse-Antwort lesen** in OC_CHAT. The result is displayed locally in OC_CHAT; no automatic forwarding or chat-history scrape occurs.
-- Added a standalone `Muse Bridge` app (`org.openclaw.musebridge`) with setup, launch, explicit latest-answer read, and local result display. It does not update or start the existing OC_CHAT package; Accessibility enablement remains a deliberate system-settings action by Sven. The APK requests no Internet permission and does not start the P2P/Tor services.
-- Build artifact: debug package `org.openclaw.musebridge`, version 0.1.0; 13 MiB; SHA-256 `f5b11ac22a11e7bce6f7ccf3802b39210b66a9d6e1e4cc20144bfd029daad57a`. `testDebugUnitTest` passed (2 tests, 0 failures); `assembleDebug` succeeded in `ghcr.io/cirruslabs/android-sdk:35`. No installation was attempted.
+- Added `MuseAccessibilityService`, registered with the system Accessibility settings and scoped in its service metadata to `com.facebook.aura`. While a user request is pending, it temporarily monitors window transitions from other packages solely to cancel on an unexpected transition.
+- The service ignores incoming event text. A button press arms one bounded request and opens Muse; only in Muse's active window does the service read `hatch-message-assistant-latest`. The result is displayed locally in Muse Bridge; no automatic forwarding or chat-history scrape occurs.
+- This branch retargets the existing `app` module to the Muse Bridge prototype (`org.openclaw.occhat.musebridge`); it does not build the OC_CHAT chat client. Its ID is distinct from both OC_CHAT and the separate `org.openclaw.musebridge` app. Accessibility enablement remains a deliberate system-settings action. The APK requests no Internet permission and does not start the P2P/Tor services.
 - Not yet a two-way bridge: Android OC_CHAT P2P messages and the OpenClaw opaque-relay envelope are different protocols. The OpenClaw channel adapter currently deliberately fails outbound with `E2E crypto provider is not configured`; no authenticated request can currently trigger the Muse read/action and return to the correct agent session.
 
 ## Security / exclusions

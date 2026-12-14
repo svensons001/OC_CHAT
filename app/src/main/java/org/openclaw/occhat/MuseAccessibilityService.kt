@@ -5,59 +5,115 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.core.content.ContextCompat
 
 /** Reads only Muse's latest-answer container, and only after an in-app user action. */
 class MuseAccessibilityService : AccessibilityService() {
     companion object {
         const val ACTION_READ_LATEST = "org.openclaw.occhat.MUSE_READ_LATEST"
+        const val ACTION_CANCEL = "org.openclaw.occhat.MUSE_CANCEL"
         const val ACTION_RESULT = "org.openclaw.occhat.MUSE_RESULT"
+        const val EXTRA_REQUEST_ID = "request_id"
+        const val EXTRA_ARMED = "armed"
         const val EXTRA_TEXT = "text"
         const val EXTRA_ERROR = "error"
-        private const val MUSE_PACKAGE = "com.facebook.aura"
         private const val MAX_ANSWER_CHARS = 8_000
+        private const val REQUEST_TIMEOUT_MS = 15_000L
+    }
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var pending: MuseReadRequest? = null
+    private var receiverRegistered = false
+    private val timeout = Runnable { finishRequest(error = "Zeitüberschreitung. Bitte erneut versuchen.") }
+    private val checkWindow = object : Runnable {
+        override fun run() {
+            val request = pending ?: return
+            if (request.transition(MuseReadRequest.MUSE_PACKAGE, packageName, SystemClock.elapsedRealtime()) == MuseReadRequest.Transition.TIMEOUT) {
+                finishRequest(error = "Zeitüberschreitung. Bitte erneut versuchen.")
+                return
+            }
+            val root = rootInActiveWindow
+            if (root == null || root.packageName?.toString() != MuseReadRequest.MUSE_PACKAGE) {
+                root?.recycle()
+                handler.postDelayed(this, 200)
+                return
+            }
+            readLatestAnswer(root)
+        }
     }
 
     private val requestReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == ACTION_READ_LATEST) readLatestAnswer()
+            val id = intent?.getStringExtra(EXTRA_REQUEST_ID) ?: return
+            when (intent.action) {
+                ACTION_READ_LATEST -> {
+                    if (pending != null) {
+                        sendResult(id, error = "Eine Anfrage läuft bereits.")
+                        return
+                    }
+                    pending = MuseReadRequest(id, SystemClock.elapsedRealtime() + REQUEST_TIMEOUT_MS)
+                    monitorWindowTransitions(true)
+                    handler.postDelayed(timeout, REQUEST_TIMEOUT_MS)
+                    sendBroadcast(Intent(ACTION_RESULT).setPackage(packageName).putExtra(EXTRA_REQUEST_ID, id).putExtra(EXTRA_ARMED, true))
+                }
+                ACTION_CANCEL -> if (pending?.id == id) finishRequest()
+            }
         }
     }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        val filter = IntentFilter(ACTION_READ_LATEST)
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(requestReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        else @Suppress("DEPRECATION") registerReceiver(requestReceiver, filter)
+        if (!receiverRegistered) {
+            val filter = IntentFilter(ACTION_READ_LATEST).apply { addAction(ACTION_CANCEL) }
+            ContextCompat.registerReceiver(this, requestReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            receiverRegistered = true
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // Observe only package transitions; do not retain or forward event text.
-        if (event?.packageName?.toString() != MUSE_PACKAGE) return
+        val request = pending ?: return
+        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        when (request.transition(event.packageName?.toString(), packageName, SystemClock.elapsedRealtime())) {
+            MuseReadRequest.Transition.WAIT -> Unit
+            MuseReadRequest.Transition.READ -> {
+                handler.removeCallbacks(checkWindow)
+                handler.post(checkWindow)
+            }
+            MuseReadRequest.Transition.CANCEL -> finishRequest(error = "Anfrage abgebrochen: Ein anderes Fenster wurde geöffnet.")
+            MuseReadRequest.Transition.TIMEOUT -> finishRequest(error = "Zeitüberschreitung. Bitte erneut versuchen.")
+        }
     }
 
-    override fun onInterrupt() = Unit
+    override fun onInterrupt() {
+        finishRequest(error = "Muse-Zugriff unterbrochen. Bitte erneut versuchen.")
+    }
 
     override fun onDestroy() {
-        runCatching { unregisterReceiver(requestReceiver) }
+        finishRequest(error = "Muse-Zugriff nicht verbunden. Bitte in den Einstellungen aktivieren.")
+        if (receiverRegistered) unregisterReceiver(requestReceiver)
         super.onDestroy()
     }
 
-    private fun readLatestAnswer() {
-        val root = rootInActiveWindow
-        if (root == null || root.packageName?.toString() != MUSE_PACKAGE) {
-            publishError("Muse muss im Vordergrund geöffnet sein.")
-            root?.recycle()
-            return
+    private fun monitorWindowTransitions(pending: Boolean) {
+        serviceInfo = serviceInfo.apply {
+            packageNames = if (pending) null else arrayOf(MuseReadRequest.MUSE_PACKAGE)
+            eventTypes = if (pending) AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED else
+                AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
         }
+    }
+
+    private fun readLatestAnswer(root: AccessibilityNodeInfo) {
         try {
             val answer = findLatestAnswer(root, 0)
             val text = answer?.let(::visibleText)
             answer?.recycle()
-            if (text.isNullOrBlank()) publishError("Keine lesbare aktuelle Muse-Antwort gefunden.")
-            else sendBroadcast(Intent(ACTION_RESULT).setPackage(packageName).putExtra(EXTRA_TEXT, text.take(MAX_ANSWER_CHARS)))
+            if (text.isNullOrBlank()) finishRequest(error = "Keine lesbare aktuelle Muse-Antwort gefunden.")
+            else finishRequest(text = text.take(MAX_ANSWER_CHARS))
         } finally {
             root.recycle()
         }
@@ -94,7 +150,17 @@ class MuseAccessibilityService : AccessibilityService() {
         return out.toString().trim()
     }
 
-    private fun publishError(message: String) {
-        sendBroadcast(Intent(ACTION_RESULT).setPackage(packageName).putExtra(EXTRA_ERROR, message))
+    private fun finishRequest(text: String? = null, error: String? = null) {
+        val id = pending?.id ?: return
+        pending = null
+        handler.removeCallbacks(timeout)
+        handler.removeCallbacks(checkWindow)
+        monitorWindowTransitions(false)
+        if (text != null || error != null) sendResult(id, text, error)
+    }
+
+    private fun sendResult(id: String, text: String? = null, error: String? = null) {
+        sendBroadcast(Intent(ACTION_RESULT).setPackage(packageName)
+            .putExtra(EXTRA_REQUEST_ID, id).putExtra(EXTRA_TEXT, text).putExtra(EXTRA_ERROR, error))
     }
 }
