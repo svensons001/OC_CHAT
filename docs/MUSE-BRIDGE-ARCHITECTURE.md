@@ -29,8 +29,8 @@ Turn the existing Android OC_CHAT client into a phone-side bridge between the Me
 
 ## Current MVP implementation (2026-12-13)
 
-- Added `MuseAccessibilityService`, registered with the system Accessibility settings and scoped in its service metadata to `com.facebook.aura`. While a user request is pending, it temporarily monitors window transitions from other packages solely to cancel on an unexpected transition.
-- The service ignores incoming event text. A button press arms one bounded request and opens Muse; only in Muse's active window does the service read `hatch-message-assistant-latest`. The result is displayed locally in Muse Bridge; no automatic forwarding or chat-history scrape occurs.
+- Added `MuseAccessibilityService`, registered with the system Accessibility settings and scoped in its service metadata to `com.facebook.aura`. While a user request is pending, it temporarily monitors window and content events across packages for cancellation; it ignores event text.
+- A button press arms one bounded request and opens Muse. Answer capture is disabled because the available UI identifiers do not establish conversation identity: the request fails closed when Muse becomes active. A verified identity and a reliable way to bind the request and answer to it are needed before capture can be restored.
 - This branch retargets the existing `app` module to the Muse Bridge prototype (`org.openclaw.occhat.musebridge`); it does not build the OC_CHAT chat client. Its ID is distinct from both OC_CHAT and the separate `org.openclaw.musebridge` app. Accessibility enablement remains a deliberate system-settings action. The APK requests no Internet permission and does not start the P2P/Tor services.
 - Not yet a two-way bridge: Android OC_CHAT P2P messages and the OpenClaw opaque-relay envelope are different protocols. The OpenClaw channel adapter currently deliberately fails outbound with `E2E crypto provider is not configured`; no authenticated request can currently trigger the Muse read/action and return to the correct agent session.
 

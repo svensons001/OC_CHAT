@@ -41,7 +41,7 @@ class MainActivity : AppCompatActivity() {
                 awaitingAcknowledgement = false
                 handler.removeCallbacks(timeout)
                 handler.postDelayed(timeout, 20_000)
-                showStatus("Muse wird geöffnet; die aktuelle Antwort wird einmalig gelesen.")
+                showStatus("Muse wird geöffnet; die Unterhaltung wird geprüft.")
                 try {
                     startActivity(launchIntent ?: return)
                 } catch (_: ActivityNotFoundException) {

@@ -59,7 +59,7 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`
 
 ## Muse Bridge Prototype
 
-The replacement build uses `org.openclaw.occhat.musebridge`, distinct from both the installed `org.openclaw.occhat` app and the standalone Muse Bridge package `org.openclaw.musebridge`. It does not overwrite their app data. After the user enables its Accessibility service, an explicit button press opens Meta AI and reads only its latest answer for local display. The service temporarily monitors window transitions while the one-shot request is pending, then returns to Muse-only events; it cancels on an unexpected transition or timeout.
+The replacement build uses `org.openclaw.occhat.musebridge`, distinct from both the installed `org.openclaw.occhat` app and the standalone Muse Bridge package `org.openclaw.musebridge`. It does not overwrite their app data. Answer capture is currently disabled: Muse does not expose a verified conversation identity to this prototype, so a one-shot request fails closed rather than reading a potentially different conversation. Requests waiting for Muse remain bounded by a 15-second deadline; window or content changes can cancel them.
 
 It does not send prompts or forward answers to OpenClaw yet; the channel adapter still needs the shared authenticated E2E relay contract. This APK requires Android 10+ (API 29) and requests no Internet permission.
 
