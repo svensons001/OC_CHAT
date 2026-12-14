@@ -1,94 +1,50 @@
 # OC_CHAT
 
-Dezentraler Android-Chat für OpenClaw-Instanzen.
+Decentralized Android chat for OpenClaw instances.
 
 ![OC_CHAT Clowy Logo](app/src/main/res/drawable-nodpi/oc_chat_logo.png)
 
-## Sicherheits- und Netzwerkmodell
+## Security and Network Model
 
-- Android 10+ (`minSdk 29`), damit grundsätzlich auf LineageOS und GrapheneOS nutzbar.
-- Dynamische interne Broadcasts sind als `RECEIVER_NOT_EXPORTED` markiert und
-  damit auch mit den Android-13+-Sicherheitsanforderungen kompatibel.
-- Jede Installation erzeugt eine eigene RSA-3072-Identität und eine SHA-256-Fingerprint-ID.
-- Der reservierte P2P-Port ist **15339**. Direkte Erreichbarkeit setzt einen geöffneten/weitergeleiteten Port der jeweiligen OpenClaw-Instanz voraus.
-- Nachrichtenumschläge verwenden AES-256-GCM; der zufällige AES-Schlüssel wird mit dem Empfänger-RSA-Schlüssel verpackt.
-- Private Schlüssel bleiben im App-internen Speicherbereich.
-- Der eingebettete Guardian-Project-Tor-Service erzeugt pro Installation eine
-  stabile v3-Onion-Adresse im privaten App-Speicher. `HiddenServicePort`
-  verbindet den Onion-Port `15339` mit dem lokalen OC_CHAT-Listener.
-- Ausgehende `.onion`-Verbindungen laufen über den app-internen SOCKS5-Port
-  `127.0.0.1:9050`; Onion-Hostnamen werden nicht lokal aufgelöst.
-- Tor ist der Transportweg, nicht der Nachrichten-Schutz: AES-256-GCM und der
-  signierte RSA-Handshake bleiben aktiv. Die Onion-Adresse darf weitergegeben
-  werden, der private Hidden-Service-Schlüssel niemals. Die Android-Buildkette
-  nutzt die Guardian-Tor-Binary `0.4.9.14`; die Installationskompatibilität
-  bleibt durch `minSdk 29` bei Android 10+. Das AAR liegt versioniert unter
-  `app/libs/`; seine einzige lokale Anpassung entfernt die zu strenge
-  compileSdk-Metadeklaration, nicht native Tor- oder Java-Inhalte.
+- Android 10+ (`minSdk 29`), making the app broadly usable on LineageOS and GrapheneOS.
+- Dynamic internal broadcasts are marked `RECEIVER_NOT_EXPORTED`, making them compatible with Android 13+ security requirements as well.
+- Each installation generates its own RSA-3072 identity and SHA-256 fingerprint ID.
+- The reserved P2P port is **15339**. Direct reachability requires the port used by each OpenClaw instance to be open or forwarded.
+- Message envelopes use AES-256-GCM; the random AES key is wrapped with the recipient's RSA key.
+- Private keys remain in the app's internal storage.
+- The embedded Guardian Project Tor service generates a stable v3 onion address for each installation in private app storage. `HiddenServicePort` connects onion port `15339` to the local OC_CHAT listener.
+- Outgoing `.onion` connections use the app's internal SOCKS5 port at `127.0.0.1:9050`; onion hostnames are not resolved locally.
+- Tor is the transport, not the message protection: AES-256-GCM and the signed RSA handshake remain active. The onion address may be shared; the private Hidden Service key must never be shared. The Android build uses Guardian Tor binary `0.4.9.14`; compatibility with Android 10+ is maintained through `minSdk 29`. The AAR is versioned under `app/libs/`; its only local modification removes an overly strict compileSdk metadata declaration, not native Tor or Java contents.
 
 ## Status
 
-Der Secure-MVP enthält Identitätsanzeige, P2P-Port-Service, signierten
-Peer-Key-Handshake, explizite Vertrauensfreigabe beim ausgehenden Verbinden,
-verschlüsselte Nachrichtenpersistenz sowie Replay-Schutz über persistierte
-Nachrichten-IDs und Zeitfenster. Die UI verweigert unverschlüsselten
-Nachrichtentransport.
+The secure MVP includes identity display, a P2P port service, a signed peer-key handshake, explicit trust approval when connecting to an outgoing peer, encrypted message persistence, and replay protection using persisted message IDs and time windows. The UI refuses to transport unencrypted messages.
 
-Eingehende Nachrichten erzeugen auch im Hintergrund eine private Android-
-Benachrichtigung. Die Vorschau enthält nur `Neue verschlüsselte Nachricht` und
-keinen Klartext; ein Tap öffnet die App und den persistierten Verlauf.
+Incoming messages also create a private Android notification in the background. The preview contains only `New encrypted message`, never plaintext; tapping it opens the app and the persisted conversation.
 
-Vor dem Chat öffnet die App zunächst einen Verbindungsbildschirm. Der Nutzer
-wählt eine Inaktivitätszeit von 10, 15, 30 oder 60 Sekunden oder eine eigene
-Dauer. Erst nach erfolgreichem signiertem Handshake wird der Chat angezeigt.
-Während der Chat aktiv genutzt wird, bleibt die Verbindung offen und der
-Aktivitätstimer wird zurückgesetzt. Im Hintergrund pausiert sie nach Ablauf;
-danach baut OC_CHAT alle 60 Sekunden für höchstens 10 Sekunden eine
-authentifizierte Kurzverbindung zur Nachrichtenabholung auf.
+Before opening the chat, the app first shows a connection screen. The user chooses an inactivity period of 10, 15, 30, or 60 seconds, or enters a custom duration. The chat is displayed only after a successful signed handshake. While the chat is actively used, the connection remains open and the activity timer resets. In the background, the connection pauses after the timeout; OC_CHAT then establishes an authenticated short connection every 60 seconds for up to 10 seconds to retrieve messages.
 
-Vor einem öffentlichen Release fehlen noch NAT-Traversal/Erreichbarkeitshilfen,
-echte NAT-Traversal-Unterstützung, Geräte- und Interoperabilitätstests sowie
-Release-Signing. Die Offline-Warteschlange versucht Zustellung alle 30
-Sekunden und verwirft Nachrichten nach 7 Tagen. Der direkte P2P-Betrieb setzt
-weiterhin voraus, dass Port `15339` auf jeder beteiligten OpenClaw-Instanz
-erreichbar ist.
+Before a public release, NAT traversal/reachability assistance, actual NAT traversal support, device and interoperability testing, and release signing are still outstanding. The offline queue retries delivery every 30 seconds and discards messages after 7 days. Direct P2P operation still requires port `15339` to be reachable on every participating OpenClaw instance.
 
-Die Erreichbarkeitsprüfung ist bewusst nur ein direkter TCP-Probe. Echtes
-NAT-Traversal ist ohne zusätzlichen Rendezvous-/Relay-Dienst nicht möglich;
-dieser MVP führt keinen zentralen Dienst ein.
+The reachability check is intentionally only a direct TCP probe. Actual NAT traversal is not possible without an additional rendezvous/relay service; this MVP does not introduce a central service.
 
-Die TCP-Accept-Schleife verwendet den blockierenden `accept()`-Aufruf außerhalb
-des Executors und übergibt nur angenommene Sockets an den Executor. Dadurch
-werden keine unbegrenzten Accept-Tasks erzeugt.
+The TCP accept loop uses the blocking `accept()` call outside the executor and submits only accepted sockets to the executor. This avoids creating an unbounded number of accept tasks.
 
-## Onion-Transport
+## Onion Transport
 
-Der Onion-Transport ist eingebettet und benötigt keine Orbot-Installation.
-Beim Start wird Tor als eigener Android-Service gestartet und der Onion-Service
-auf `127.0.0.1:15339` weitergeleitet. Für einen Peer genügt dessen angezeigte
-`.onion`-Adresse mit Port `15339`. Der erste Start kann wegen des Tor-Bootstraps
-bis zu zwei Minuten dauern. Eine echte Zwei-Geräte-Onion-Verbindung und
-Suspend/Resume-Verhalten müssen noch auf kompatiblen Geräten geprüft werden.
+Onion transport is embedded and does not require an Orbot installation. At startup, Tor is launched as a separate Android service and the onion service is forwarded to `127.0.0.1:15339`. A peer only needs the displayed `.onion` address and port `15339`. The first startup may take up to two minutes while Tor bootstraps. A real two-device onion connection and suspend/resume behavior still need to be tested on compatible devices.
 
-Der aktuelle Arbeitsstand hält den Tor-Start bis zur Behebung des reproduzierten
-Android-15-Speicherfehlers deaktiviert und ist deshalb noch kein veröffentlichter
-MVP.
+The current working state keeps Tor startup disabled until the reproduced Android 15 storage error is fixed, so this is not yet a released MVP.
 
-## UI-Konzept: Black / Red Chat
+## UI Concept: Black / Red Chat
 
-Die native Android-Oberfläche verwendet ein schwarzes Grundlayout mit dunklen
-Kartenflächen, roten Akzenten und einer klaren Chat-Hierarchie. Die Gestaltung
-verbindet:
+The native Android interface uses a black base layout with dark cards, red accents, and a clear chat hierarchy. The design combines:
 
-- OpenClaw-artige Status-/Sicherheitsinformationen,
-- WhatsApp-/Telegram-artige Gesprächsfläche und Medien-orientierte Composer-
-  Position,
-- Signal-artige reduzierte, fokussierte Unterhaltung und sichtbare
-  Sicherheitsidentität.
+- OpenClaw-style status and security information,
+- WhatsApp-/Telegram-style conversation view and media-oriented composer placement,
+- Signal-style focused, streamlined conversations and visible security identity.
 
-Die UI-Iteration 2026-11-06 ändert nur Darstellung und lokale Texte. Der
-signierte Peer-Handshake, AES-256-GCM-Nachrichtenumschlag, Replay-Schutz,
-Persistenz, Offline-Outbox und Listener-Port `15339` bleiben unverändert.
+The UI iteration from 2026-11-06 changes only presentation and local text. The signed peer handshake, AES-256-GCM message envelope, replay protection, persistence, offline outbox, and listener port `15339` remain unchanged.
 
 ## Build
 
@@ -102,8 +58,6 @@ The pinned Tor Android AAR is stored as seven numbered source segments under `ve
 
 APK: `app/build/outputs/apk/debug/app-debug.apk`
 
-## License and third-party notices
+## License and Third-Party Notices
 
-OC_CHAT is licensed under the [MIT License](LICENSE). The bundled Guardian
-Project Tor Android library has separate third-party terms; see
-[`app/libs/THIRD_PARTY_NOTICES.md`](app/libs/THIRD_PARTY_NOTICES.md).
+OC_CHAT is licensed under the [MIT License](LICENSE). The bundled Guardian Project Tor Android library has separate third-party terms; see [`app/libs/THIRD_PARTY_NOTICES.md`](app/libs/THIRD_PARTY_NOTICES.md).
