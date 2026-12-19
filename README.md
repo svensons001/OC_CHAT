@@ -2,7 +2,7 @@
 
 Decentralized Android chat for OpenClaw instances.
 
-![OC_CHAT Clowy Logo](app/src/main/res/drawable-nodpi/oc_chat_logo.png)
+![OC_CHAT Clawy Logo](app/src/main/res/drawable-nodpi/oc_chat_logo.png)
 
 ## Security and Network Model
 
@@ -48,15 +48,22 @@ The UI iteration from 2026-11-06 changes only presentation and local text. The s
 
 ## Build
 
-The pinned Tor Android AAR is stored as seven numbered source segments under `vendor/` to keep each Git object small. Reassemble and checksum-verify the unchanged AAR before building:
+On this branch, the existing `app` module builds the Muse Bridge prototype instead of the OC_CHAT chat client described above. It replaces the launcher and omits the chat and Tor services; this branch does not build an OC_CHAT APK.
 
 ```bash
-./scripts/fetch-tor-aar.sh
 ./gradlew testDebugUnitTest
 ./gradlew assembleDebug
 ```
 
 APK: `app/build/outputs/apk/debug/app-debug.apk`
+
+## Muse Bridge Prototype
+
+The replacement build uses `org.openclaw.occhat.musebridge`, distinct from both the installed `org.openclaw.occhat` app and the standalone Muse Bridge package `org.openclaw.musebridge`. It does not overwrite their app data. Answer capture is currently disabled: Muse does not expose a verified conversation identity to this prototype, so a one-shot request fails closed rather than reading a potentially different conversation. Requests waiting for Muse remain bounded by a 15-second deadline; window or content changes can cancel them.
+
+For local use, the user may copy an answer in Muse, paste it into the manual field, and explicitly confirm it. The displayed text is user-provided; neither its source nor conversation is verified. This does not require the Accessibility service, poll the clipboard, or send the text anywhere. Text is not saved by this flow and is lost when the activity is recreated.
+
+It does not send prompts or forward answers to OpenClaw yet; the channel adapter still needs the shared authenticated E2E relay contract. This APK requires Android 10+ (API 29) and requests no Internet permission.
 
 ## License and Third-Party Notices
 
