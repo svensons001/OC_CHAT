@@ -1,184 +1,145 @@
 package org.openclaw.occhat
 
-import android.Manifest
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import android.view.View
-import android.widget.AdapterView
+import android.view.accessibility.AccessibilityManager
 import android.widget.EditText
-import android.widget.Spinner
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import java.util.concurrent.Executors
+import com.google.android.material.button.MaterialButton
+import java.util.UUID
 
 class MainActivity : AppCompatActivity() {
-    private lateinit var identity: IdentityStore
-    private lateinit var peers: PeerStore
-    private lateinit var messages: MessageStore
-    private var activeWindowSeconds = 0
-    private var chatSession = false
-    private var sessionHost = ""
-    private var sessionPort = ChatService.PORT
-    private val executor = Executors.newSingleThreadExecutor()
-    private val events = object : BroadcastReceiver() { override fun onReceive(context: Context?, intent: Intent?) { intent?.getStringExtra(ChatService.EXTRA_EVENT)?.let { append(it) } } }
+    private val handler = Handler(Looper.getMainLooper())
+    private var requestId: String? = null
+    private var launchIntent: Intent? = null
+    private var awaitingAcknowledgement = false
+    private val timeout = Runnable {
+        cancelRequest()
+        showStatus("Muse-Zugriff nicht bereit oder Zeitüberschreitung. Bitte in den Einstellungen aktivieren und erneut versuchen.")
+    }
+
+    private val museResults = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val id = requestId ?: return
+            intent ?: return
+            if (intent.getStringExtra(MuseAccessibilityService.EXTRA_REQUEST_ID) != id) return
+            if (intent.getBooleanExtra(MuseAccessibilityService.EXTRA_ARMED, false)) {
+                if (!awaitingAcknowledgement) return
+                awaitingAcknowledgement = false
+                handler.removeCallbacks(timeout)
+                handler.postDelayed(timeout, 20_000)
+                showStatus("Muse wird geöffnet; die Unterhaltung wird geprüft.")
+                try {
+                    startActivity(launchIntent ?: return)
+                } catch (_: ActivityNotFoundException) {
+                    cancelRequest()
+                    showStatus("Muse-App konnte nicht geöffnet werden.")
+                } catch (_: SecurityException) {
+                    cancelRequest()
+                    showStatus("Muse-App konnte nicht geöffnet werden.")
+                }
+                return
+            }
+            val answer = intent.getStringExtra(MuseAccessibilityService.EXTRA_TEXT)
+            val error = intent.getStringExtra(MuseAccessibilityService.EXTRA_ERROR)
+            clearRequest()
+            showStatus(if (answer != null) "Muse-Antwort lokal gelesen." else error ?: "Muse-Ergebnis leer.")
+            if (answer != null) findViewById<TextView>(R.id.museAnswer).text = answer
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState); setContentView(R.layout.activity_connect)
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_muse_bridge)
         WindowCompat.setDecorFitsSystemWindows(window, true)
-        val root = findViewById<View>(R.id.connectRoot)
-        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
-            val safe = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
-            )
-            view.setPadding(0, safe.top, 0, safe.bottom)
-            insets
-        }
-        ViewCompat.requestApplyInsets(root)
-        identity = IdentityStore(this); peers = PeerStore(this); messages = MessageStore(this)
-        startService(Intent(this, ChatService::class.java))
-        requestNotificationPermissionIfNeeded()
-        setupConnectionScreen()
-        registerReceiver(events, IntentFilter(ChatService.ACTION_EVENT), Context.RECEIVER_NOT_EXPORTED)
-    }
-
-    private fun requestNotificationPermissionIfNeeded() {
-        if (android.os.Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001)
-    }
-
-    private fun setupConnectionScreen() {
-        val duration = findViewById<Spinner>(R.id.connectDuration)
-        val customLayout = findViewById<com.google.android.material.textfield.TextInputLayout>(R.id.customDurationLayout)
-        duration.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                customLayout.visibility = if (position == 4) View.VISIBLE else View.GONE
-            }
-        }
-        findViewById<com.google.android.material.button.MaterialButton>(R.id.startConnection).setOnClickListener { connectPeerForWindow() }
-    }
-
-    private fun connectPeerForWindow() {
-        val host = findViewById<EditText>(R.id.connectPeerHost).text.toString().trim()
-        val port = findViewById<EditText>(R.id.connectPeerPort).text.toString().toIntOrNull() ?: ChatService.PORT
-        val durationSpinner = findViewById<Spinner>(R.id.connectDuration)
-        val selected = durationSpinner.selectedItemPosition
-        val seconds = if (selected == 4) findViewById<EditText>(R.id.customDuration).text.toString().toIntOrNull() else listOf(10, 15, 30, 60)[selected]
-        val status = findViewById<TextView>(R.id.connectStatus)
-        if (host.isBlank()) { status.text = "Bitte eine Peer-Adresse eintragen."; return }
-        if (seconds == null || seconds <= 0) { status.text = "Bitte eine gültige Dauer in Sekunden eintragen."; return }
-        findViewById<com.google.android.material.button.MaterialButton>(R.id.startConnection).isEnabled = false
-        status.text = "Handshake wird geprüft …"
-        executor.execute {
-            runCatching {
-                ChatService.startSession(this, host, port, seconds)
-            }.onSuccess {
-                runOnUiThread {
-                    openChat(host, port, seconds)
-                }
-            }.onFailure { error ->
-                runOnUiThread {
-                    status.text = "Verbindung fehlgeschlagen: ${error.message ?: "unbekannter Fehler"}"
-                    findViewById<com.google.android.material.button.MaterialButton>(R.id.startConnection).isEnabled = true
-                }
-            }
-        }
-    }
-
-    private fun openChat(host: String, port: Int, seconds: Int) {
-        activeWindowSeconds = seconds
-        chatSession = true
-        sessionHost = host
-        sessionPort = port
-        setContentView(R.layout.activity_main)
-        applyInsets(R.id.root)
-        ChatService.setChatActive(this, host, port)
-        findViewById<TextView>(R.id.identity).text = "Identität ${identity.id} · Port ${ChatService.PORT}\nAES-256-GCM · RSA-3072 · signierter Handshake · Replay-Schutz"
-        findViewById<TextView>(R.id.status).text = "E2E-verschlüsselt · $host:$port · Verbindung $seconds s"
-        findViewById<TextView>(R.id.peerHost).text = host
-        findViewById<EditText>(R.id.peerPort).setText(port.toString())
-        messages.all().takeLast(50).forEach { append("${if (it.direction == "out") "Du" else it.peerId}: ${it.text}") }
-        findViewById<com.google.android.material.button.MaterialButton>(R.id.connect).setOnClickListener { reconnectPeerWindow() }
-        findViewById<com.google.android.material.button.MaterialButton>(R.id.send).setOnClickListener { sendMessage() }
-    }
-
-    private fun applyInsets(rootId: Int) {
-        val root = findViewById<View>(rootId)
+        val root = findViewById<View>(R.id.museBridgeRoot)
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            view.setPadding(0, safe.top, 0, safe.bottom)
+            view.setPadding(view.paddingLeft, safe.top + 24, view.paddingRight, safe.bottom + 24)
             insets
         }
         ViewCompat.requestApplyInsets(root)
-    }
-
-    private fun connectPeer() {
-        val host = findViewById<android.widget.EditText>(R.id.peerHost).text.toString().trim()
-        val port = findViewById<android.widget.EditText>(R.id.peerPort).text.toString().toIntOrNull() ?: ChatService.PORT
-        if (host.isBlank()) return
-        executor.execute {
-            runCatching { ChatService.connect(this, host, port) }
-                .onSuccess { runOnUiThread { append("Peer dauerhaft verbunden: $host:$port") } }
-                .onFailure { error -> runOnUiThread { append("Peer-Verbindung fehlgeschlagen: ${error.message}") } }
+        findViewById<MaterialButton>(R.id.enableMuseAccessibility).setOnClickListener {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
-    }
-
-    private fun reconnectPeerWindow() {
-        val host = findViewById<EditText>(R.id.peerHost).text.toString().trim()
-        val port = findViewById<EditText>(R.id.peerPort).text.toString().toIntOrNull() ?: ChatService.PORT
-        if (host.isBlank() || activeWindowSeconds <= 0) return
-        executor.execute {
-            runCatching {
-                ChatService.startSession(this, host, port, activeWindowSeconds)
-            }.onSuccess { runOnUiThread { append("Peer erneut für $activeWindowSeconds Sekunden verbunden") } }
-                .onFailure { error -> runOnUiThread { append("Peer-Verbindung fehlgeschlagen: ${error.message}") } }
+        findViewById<MaterialButton>(R.id.openMuse).setOnClickListener {
+            packageManager.getLaunchIntentForPackage(MuseReadRequest.MUSE_PACKAGE)?.let { startActivity(it) }
+                ?: findViewById<TextView>(R.id.museBridgeStatus).setText("Muse-App ist nicht installiert.")
         }
-    }
-
-    private fun sendMessage() {
-        val host = findViewById<android.widget.EditText>(R.id.peerHost).text.toString().trim()
-        val port = findViewById<android.widget.EditText>(R.id.peerPort).text.toString().toIntOrNull() ?: ChatService.PORT
-        val text = findViewById<android.widget.EditText>(R.id.message).text.toString()
-        if (host.isBlank() || text.isBlank()) return
-        executor.execute {
-            runCatching { ChatService.sendMessage(this, identity, peers, messages, host, port, text) }
-                .onSuccess { runOnUiThread { append("Du: $text") } }
-                .onFailure { error ->
-                    val pending = messages.enqueue(host, port, text)
-                    runOnUiThread { append("Peer offline; Nachricht vorgemerkt (${pending.id.take(8)})") }
-                }
+        findViewById<MaterialButton>(R.id.confirmManualAnswer).setOnClickListener {
+            val input = findViewById<EditText>(R.id.manualMuseAnswer)
+            val status = findViewById<TextView>(R.id.manualAnswerStatus)
+            val answer = ManualAnswer.confirm(input.text.toString())
+            if (answer == null) {
+                status.text = "Bitte zuerst einen Antworttext einfügen."
+            } else {
+                findViewById<TextView>(R.id.manualAnswerResult).text = answer
+                input.text.clear()
+                status.text = "Manuell übernommen; Herkunft und Unterhaltung sind nicht überprüft."
+            }
         }
-    }
-
-    private fun append(text: String) {
-        findViewById<TextView?>(R.id.log)?.append("$text\n")
-            ?: findViewById<TextView?>(R.id.connectStatus)?.let { it.text = text }
-    }
-    override fun onPause() {
-        if (chatSession) ChatService.setChatInactive(this, sessionHost, sessionPort)
-        super.onPause()
-    }
-
-    override fun onResume() {
-        super.onResume()
-        if (chatSession) ChatService.setChatActive(this, sessionHost, sessionPort)
-    }
-
-    override fun onUserInteraction() {
-        super.onUserInteraction()
-        if (chatSession) ChatService.setChatActive(this, sessionHost, sessionPort)
+        findViewById<MaterialButton>(R.id.readMuseAnswer).setOnClickListener {
+            val accessibility = getSystemService(AccessibilityManager::class.java)
+            val enabled = accessibility.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+                .any { it.resolveInfo.serviceInfo.packageName == packageName &&
+                    it.resolveInfo.serviceInfo.name == MuseAccessibilityService::class.java.name }
+            if (!enabled) {
+                showStatus("Muse-Zugriff ist nicht aktiviert. Bitte zuerst in den Einstellungen aktivieren.")
+                return@setOnClickListener
+            }
+            launchIntent = packageManager.getLaunchIntentForPackage(MuseReadRequest.MUSE_PACKAGE)
+            if (launchIntent == null) {
+                showStatus("Muse-App ist nicht installiert oder kann nicht geöffnet werden.")
+                return@setOnClickListener
+            }
+            requestId = UUID.randomUUID().toString()
+            awaitingAcknowledgement = true
+            findViewById<MaterialButton>(R.id.readMuseAnswer).isEnabled = false
+            showStatus("Muse-Zugriff wird geprüft …")
+            handler.postDelayed(timeout, 3_000)
+            sendBroadcast(Intent(MuseAccessibilityService.ACTION_READ_LATEST).setPackage(packageName)
+                .putExtra(MuseAccessibilityService.EXTRA_REQUEST_ID, requestId))
+        }
+        ContextCompat.registerReceiver(this, museResults, IntentFilter(MuseAccessibilityService.ACTION_RESULT), ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
     override fun onDestroy() {
-        if (chatSession) ChatService.setChatInactive(this, sessionHost, sessionPort)
-        unregisterReceiver(events); executor.shutdownNow(); super.onDestroy()
+        cancelRequest()
+        unregisterReceiver(museResults)
+        super.onDestroy()
+    }
+
+    private fun showStatus(message: String) {
+        findViewById<TextView>(R.id.museBridgeStatus).text = message
+    }
+
+    private fun cancelRequest() {
+        requestId?.let {
+            sendBroadcast(Intent(MuseAccessibilityService.ACTION_CANCEL).setPackage(packageName)
+                .putExtra(MuseAccessibilityService.EXTRA_REQUEST_ID, it))
+        }
+        clearRequest()
+    }
+
+    private fun clearRequest() {
+        handler.removeCallbacks(timeout)
+        requestId = null
+        launchIntent = null
+        awaitingAcknowledgement = false
+        findViewById<MaterialButton>(R.id.readMuseAnswer).isEnabled = true
     }
 }

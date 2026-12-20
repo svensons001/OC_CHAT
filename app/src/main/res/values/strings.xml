@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">OC_CHAT</string>
-    <string name="shortcut_open_chat">OC_CHAT öffnen</string>
+    <string name="app_name">Muse Bridge</string>
+    <string name="muse_accessibility_description">Muse-Antworten werden derzeit nicht gelesen, da die Unterhaltung nicht sicher zugeordnet werden kann.</string>
+    <string name="shortcut_open_chat">Muse Bridge öffnen</string>
 </resources>

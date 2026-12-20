@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/museBridgeRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:background="@color/oc_black">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <ImageView
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:contentDescription="Muse Bridge"
+            android:src="@drawable/oc_chat_logo" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Muse Bridge"
+            android:textColor="@color/oc_text"
+            android:textSize="28sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Verbindet OpenClaw schrittweise mit der Muse-App auf diesem Handy. Das Lesen von Antworten ist derzeit aus Sicherheitsgründen deaktiviert."
+            android:textColor="@color/oc_text_muted"
+            android:textSize="15sp"
+            android:lineSpacingExtra="4dp" />
+
+        <TextView
+            android:id="@+id/museBridgeStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="Accessibility-Zugriff noch nicht geprüft."
+            android:textColor="@color/oc_text"
+            android:textSize="14sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/enableMuseAccessibility"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="Muse-Zugriff einrichten"
+            android:textColor="@color/oc_text"
+            app:backgroundTint="@color/oc_red"
+            app:cornerRadius="14dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/openMuse"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Muse öffnen"
+            android:textColor="@color/oc_text"
+            app:backgroundTint="@color/oc_red"
+            app:cornerRadius="14dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/readMuseAnswer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Neueste Muse-Antwort lesen"
+            android:textColor="@color/oc_text"
+            app:backgroundTint="@color/oc_red"
+            app:cornerRadius="14dp" />
+
+        <TextView
+            android:id="@+id/museAnswer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:padding="12dp"
+            android:background="@drawable/bg_chat_log"
+            android:textColor="@color/oc_text"
+            android:textIsSelectable="true"
+            android:textSize="15sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="Manuelle Übernahme: Kopiere die gewünschte Antwort selbst in Muse und füge sie hier ein. Herkunft und Unterhaltung werden nicht automatisch überprüft. Es erfolgt keine Weiterleitung."
+            android:textColor="@color/oc_text"
+            android:textSize="15sp" />
+
+        <EditText
+            android:id="@+id/manualMuseAnswer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Antwort hier einfügen"
+            android:inputType="textMultiLine|textNoSuggestions"
+            android:gravity="top|start"
+            android:minLines="3"
+            android:importantForAutofill="no"
+            android:saveEnabled="false"
+            android:textColor="@color/oc_text"
+            android:textColorHint="@color/oc_text_muted" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/confirmManualAnswer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Manuellen Text lokal übernehmen"
+            android:textColor="@color/oc_text"
+            app:backgroundTint="@color/oc_red"
+            app:cornerRadius="14dp" />
+
+        <TextView
+            android:id="@+id/manualAnswerStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Noch kein manueller Text übernommen."
+            android:textColor="@color/oc_text_muted" />
+
+        <TextView
+            android:id="@+id/manualAnswerResult"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:padding="12dp"
+            android:background="@drawable/bg_chat_log"
+            android:saveEnabled="false"
+            android:textColor="@color/oc_text"
+            android:textIsSelectable="true"
+            android:textSize="15sp" />
+    </LinearLayout>
+</ScrollView>
